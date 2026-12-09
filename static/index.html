@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#29292a" />
+  <title>Calendario Scadenze Condiviso</title>
+  <link rel="stylesheet" href="/static/styles.css?v=3" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-glow ambient-glow-gold"></div>
+    <div class="ambient-glow ambient-glow-blue"></div>
+    <div class="ambient-vignette"></div>
+  </div>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btnToggleSidebar" class="icon-btn mobile-only" title="Menu e filtri" aria-label="Menu">☰</button>
+        <div class="brand">
+          <span class="brand-icon">📅</span>
+          <div>
+            <h1 id="calendarTitleHeading">Calendario Scadenze Condiviso</h1>
+            <div class="sync-row">
+              <span id="syncIndicator" class="sync-dot" title="Sincronizzazione automatica attiva">● Live</span>
+              <span id="telegramStatusBadge" class="tg-badge tg-badge-warn" role="button" tabindex="0">
+                Telegram da configurare
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnNewDeadline" class="btn btn-primary">
+          + Nuova scadenza
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Sidebar -->
+      <aside id="sidebar" class="sidebar">
+        <section class="sidebar-card stats-grid">
+          <button class="stat-box" data-quick-filter="today">
+            <span class="stat-num" id="statToday">0</span>
+            <span class="stat-lbl">Oggi</span>
+          </button>
+          <button class="stat-box" data-quick-filter="week">
+            <span class="stat-num" id="statWeek">0</span>
+            <span class="stat-lbl">7 giorni</span>
+          </button>
+          <button class="stat-box stat-danger" data-quick-filter="overdue">
+            <span class="stat-num" id="statOverdue">0</span>
+            <span class="stat-lbl">Scadute</span>
+          </button>
+          <button class="stat-box stat-success" data-quick-filter="completed">
+            <span class="stat-num" id="statCompleted">0</span>
+            <span class="stat-lbl">Completate</span>
+          </button>
+        </section>
+
+        <section class="sidebar-card">
+          <div class="sidebar-header">
+            <h2>Filtri · Categorie</h2>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button id="btnResetFilters" class="btn-link" type="button">Tutte</button>
+              <button id="btnNewCategory" class="btn-link" type="button">+ Nuova</button>
+            </div>
+          </div>
+          <div id="sidebarCategoryList" class="category-list"></div>
+        </section>
+      </aside>
+
+      <!-- Main Area -->
+      <main class="main-content">
+        <div class="view-toolbar">
+          <div class="view-tabs" role="tablist">
+            <button class="tab-btn active" data-view="calendar" role="tab">📆 Calendario</button>
+            <button class="tab-btn" data-view="list" role="tab">📋 Lista scadenze</button>
+            <button class="tab-btn" data-view="categories" role="tab">🏷️ Categorie</button>
+          </div>
+
+          <div id="calendarNav" class="calendar-nav">
+            <button id="btnPrevMonth" class="btn btn-icon" title="Mese precedente">◀</button>
+            <button id="btnToday" class="btn btn-secondary btn-sm">Oggi</button>
+            <span id="currentMonthLabel" class="month-label">Dicembre 2026</span>
+            <button id="btnNextMonth" class="btn btn-icon" title="Mese successivo">▶</button>
+          </div>
+        </div>
+
+        <div id="activeFilterBanner" class="active-filter-banner hidden"></div>
+
+        <!-- Calendar View -->
+        <section id="viewCalendar" class="view-panel">
+          <div class="weekdays-row">
+            <div>Lun</div>
+            <div>Mar</div>
+            <div>Mer</div>
+            <div>Gio</div>
+            <div>Ven</div>
+            <div>Sab</div>
+            <div>Dom</div>
+          </div>
+          <div id="calendarGrid" class="calendar-grid"></div>
+        </section>
+
+        <!-- List / Agenda View -->
+        <section id="viewList" class="view-panel hidden">
+          <div id="agendaContainer" class="agenda-container"></div>
+        </section>
+
+        <!-- Categories View -->
+        <section id="viewCategories" class="view-panel hidden">
+          <div class="categories-toolbar">
+            <div>
+              <h2>Gestione Categorie</h2>
+              <p class="muted">Organizza le scadenze in una o più categorie. Ogni scadenza può appartenere a più categorie e ogni categoria può contenere più scadenze.</p>
+            </div>
+            <button id="btnNewCategoryMain" class="btn btn-primary">+ Crea categoria</button>
+          </div>
+          <div id="categoriesBoard" class="categories-board"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal: Crea/Modifica Scadenza -->
+  <div id="deadlineModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="deadlineModalTitle">Nuova scadenza</h3>
+        <button class="icon-btn" data-close-modal="deadlineModal" aria-label="Chiudi">✕</button>
+      </div>
+      <form id="deadlineForm" class="modal-body">
+        <input type="hidden" id="dlId" />
+
+        <div class="form-grid">
+          <label class="field span-2">
+            <span>Titolo scadenza *</span>
+            <input id="dlTitle" type="text" required maxlength="160" placeholder="Es. Pagare bolletta luce, Consegna progetto..." />
+          </label>
+
+          <label class="field">
+            <span>Data scadenza *</span>
+            <input id="dlDueAt" type="text" required placeholder="DD/MM/YYYY" maxlength="10" />
+          </label>
+
+          <label class="field">
+            <span>Ripetizione</span>
+            <select id="dlRecurrence">
+              <option value="none">Nessuna</option>
+              <option value="daily">Giornaliera</option>
+              <option value="weekly">Settimanale</option>
+              <option value="monthly">Mensile</option>
+            </select>
+          </label>
+
+          <div class="field span-2">
+            <span>Colore della scadenza</span>
+            <div class="color-picker-row">
+              <div id="dlColorSwatches" class="swatch-group"></div>
+              <label class="custom-color-label" title="Scegli un colore personalizzato">
+                <input id="dlColorCustom" type="color" value="#2563eb" />
+                <span>Personalizzato</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field span-2">
+            <div class="field-row-between">
+              <span>Categorie (puoi selezionarne più di una)</span>
+              <button type="button" id="btnInlineAddCat" class="btn-link">+ Nuova categoria</button>
+            </div>
+            <div id="inlineCategoryForm" class="inline-add-box hidden">
+              <input id="inlineCatName" type="text" maxlength="50" placeholder="Nome nuova categoria..." />
+              <input id="inlineCatColor" type="color" value="#6366f1" title="Colore categoria" />
+              <button type="button" id="btnInlineSaveCat" class="btn btn-sm btn-primary">Aggiungi</button>
+            </div>
+            <div id="dlCategoriesPicker" class="multi-chip-picker"></div>
+          </div>
+
+          <label class="field span-2">
+            <span>Note / Dettagli</span>
+            <textarea id="dlDescription" rows="2" placeholder="Link, importo, istruzioni per il team..."></textarea>
+          </label>
+
+          <div class="field span-2 telegram-options-box">
+            <div class="tg-opt-title">🤖 Avvisi Telegram nel gruppo</div>
+            <div class="tg-opt-stack">
+              <label class="checkbox-label">
+                <input id="dlNotifyOnDue" type="checkbox" checked />
+                <span>Invia avviso nel gruppo il giorno della scadenza</span>
+              </label>
+
+              <div class="tg-reminders-block">
+                <span class="tg-sub-label">Promemoria anticipati (puoi selezionarne più di uno):</span>
+                <div id="dlRemindersPicker" class="reminder-chips-grid"></div>
+                <div class="custom-reminder-row">
+                  <span class="muted">Preavviso personalizzato:</span>
+                  <input id="customRemValue" type="number" min="1" max="365" value="10" />
+                  <select id="customRemUnit">
+                    <option value="1440" selected>giorni prima</option>
+                  </select>
+                  <button type="button" id="btnAddCustomReminder" class="btn btn-secondary btn-sm">+ Aggiungi</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer-split">
+          <div id="dlEditExtras" class="edit-extras hidden">
+            <button type="button" id="btnToggleCompleteModal" class="btn btn-secondary">✓ Segna completata</button>
+            <button type="button" id="btnSnoozeDayModal" class="btn btn-secondary">+1 giorno</button>
+            <button type="button" id="btnDeleteDeadlineModal" class="btn btn-danger">Elimina</button>
+          </div>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-secondary" data-close-modal="deadlineModal">Annulla</button>
+            <button type="submit" class="btn btn-primary">Salva scadenza</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Crea/Modifica Categoria (con assegnazione multipla scadenze) -->
+  <div id="categoryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="categoryModalTitle">Nuova categoria</h3>
+        <button class="icon-btn" data-close-modal="categoryModal" aria-label="Chiudi">✕</button>
+      </div>
+      <form id="categoryForm" class="modal-body">
+        <input type="hidden" id="catId" />
+        <label class="field">
+          <span>Nome categoria *</span>
+          <input id="catName" type="text" required maxlength="50" placeholder="Es. Affitto, Fisco, Manutenzione..." />
+        </label>
+
+        <div class="field">
+          <span>Colore categoria</span>
+          <div class="color-picker-row">
+            <div id="catColorSwatches" class="swatch-group"></div>
+            <label class="custom-color-label">
+              <input id="catColorCustom" type="color" value="#6366f1" />
+              <span>Personalizzato</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>Scadenze in questa categoria (selezione multipla)</span>
+          <input id="catDeadlineSearch" type="search" placeholder="Filtra scadenze da includere..." />
+          <div id="catDeadlinesPicker" class="checklist-box"></div>
+        </div>
+
+        <div class="modal-footer-split">
+          <button type="button" id="btnDeleteCategoryModal" class="btn btn-danger hidden">Elimina categoria</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-secondary" data-close-modal="categoryModal">Annulla</button>
+            <button type="submit" class="btn btn-primary">Salva categoria</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Dettaglio Giorno -->
+  <div id="dayModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="dayModalTitle">Scadenze del giorno</h3>
+        <button class="icon-btn" data-close-modal="dayModal" aria-label="Chiudi">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="dayModalList" class="day-modal-list"></div>
+      </div>
+      <div class="modal-footer-right modal-footer-pad">
+        <button type="button" id="btnAddOnDay" class="btn btn-primary">+ Aggiungi in questa data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Impostazioni Telegram & Team -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>Impostazioni Bot Telegram</h3>
+        <button class="icon-btn" data-close-modal="settingsModal" aria-label="Chiudi">✕</button>
+      </div>
+      <div class="modal-body settings-body">
+        <div class="settings-section">
+          <h4>🤖 Configurazione Bot Gruppo Telegram</h4>
+          <ol class="setup-steps">
+            <li>Su Telegram cerca <strong>@BotFather</strong>, invia <code>/newbot</code> e copia il <strong>Token</strong>.</li>
+            <li>Aggiungi il bot al tuo <strong>gruppo Telegram</strong> e invia un messaggio qualsiasi nel gruppo (es. "ciao").</li>
+            <li>Incolla il Token qui sotto e clicca <strong>Rileva gruppi</strong> per trovare automaticamente il Chat ID.</li>
+          </ol>
+
+          <div class="form-grid">
+            <label class="field span-2">
+              <span>Titolo del calendario</span>
+              <input id="setCalendarTitle" type="text" placeholder="Calendario Scadenze Condiviso" />
+            </label>
+
+            <label class="field span-2">
+              <span>Bot Token (da @BotFather)</span>
+              <div class="input-with-btn">
+                <input id="setTgToken" type="password" placeholder="123456789:ABCdefGHIjklMNO..." autocomplete="off" />
+                <button type="button" id="btnDetectChats" class="btn btn-secondary">🔍 Rileva gruppi</button>
+              </div>
+              <small id="setTokenHint" class="muted"></small>
+            </label>
+
+            <div id="detectedChatsBox" class="detected-chats span-2 hidden"></div>
+
+            <label class="field">
+              <span>Chat ID Gruppo Telegram</span>
+              <input id="setTgChatId" type="text" placeholder="-1001234567890" />
+            </label>
+
+            <label class="field">
+              <span>Nome gruppo (opzionale)</span>
+              <input id="setTgChatTitle" type="text" placeholder="Es. Gruppo Casa / Team" />
+            </label>
+
+            <div class="span-2 checkbox-stack">
+              <label class="checkbox-label">
+                <input id="setNotifyCreate" type="checkbox" />
+                <span>Avvisa nel gruppo quando qualcuno crea una nuova scadenza</span>
+              </label>
+              <label class="checkbox-label">
+                <input id="setNotifyComplete" type="checkbox" />
+                <span>Avvisa nel gruppo quando una scadenza viene completata</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-actions">
+            <button type="button" id="btnSaveSettings" class="btn btn-primary">💾 Salva impostazioni</button>
+            <button type="button" id="btnTestTelegram" class="btn btn-secondary">📨 Invia messaggio di test</button>
+            <button type="button" id="btnRunCheckNow" class="btn btn-secondary">⏰ Controlla scadenze ora</button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="settings-section">
+          <h4>📜 Ultime notifiche Telegram</h4>
+          <div id="logsList" class="logs-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>

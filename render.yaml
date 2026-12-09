@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: calendario-scadenze
+    env: python
+    plan: free
+    region: frankfurt  # Ottimale per latenza in Italia / Europa
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "python server.py"
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: "0.0.0.0"
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: DATABASE_URL
+        sync: false  # Incolla qui la Session Pooler URI di Supabase PostgreSQL
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
